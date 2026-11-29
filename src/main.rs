@@ -52,7 +52,7 @@ fn main() {
                         Err(e) => eprintln!("\n✗ Error transferring file: {}", e),
                     }
                 } else if source_path.is_dir() {
-                    match transfer::copy_directory(source_path, dest_path) {
+                    match transfer::copy_directory(source_path, dest_path, &mut std::collections::HashSet::new()) {
                         Ok(_) => println!("\n✓ Directory transferred successfully"),
                         Err(e) => eprintln!("\n✗ Error transferring directory: {}", e),
                     }
@@ -62,14 +62,23 @@ fn main() {
             }
         }
         Commands::Sync { source, destination } => {
+            let source_path = Path::new(&source);
+            let dest_path = Path::new(&destination);
+
             println!("XSync Sync\n");
             println!("Source: {}", source);
             println!("Destination: {}", destination);
-            println!("\nFeatures to implement:");
-            println!("  - One-way synchronization");
-            println!("  - Bidirectional synchronization");
-            println!("  - Conflict detection");
-            println!("  - Deleted-file propagation");
+
+            if source_path.exists() && dest_path.exists() {
+                match transfer::sync_directories(source_path, dest_path) {
+                    Ok(_) => println!("\n✓ Synchronization complete"),
+                    Err(e) => eprintln!("\n✗ Error during synchronization: {}", e),
+                }
+            } else if !source_path.exists() {
+                eprintln!("\n✗ Source path does not exist: {}", source);
+            } else {
+                eprintln!("\n✗ Destination path does not exist: {}", destination);
+            }
         }
     }
 }
