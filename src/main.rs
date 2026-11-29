@@ -5,11 +5,12 @@
 
 use clap::{Parser, Subcommand};
 use std::path::Path;
+use std::io::{Read, Write, Result as IoResult};
 
 mod transfer;
 
 #[derive(Parser)]
-#[command(name = "xsync")]
+#[command(name = "xsync", verbose = true)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -23,6 +24,9 @@ enum Commands {
         source: String,
         /// Destination file or directory
         destination: String,
+        /// Verbose mode
+        #[arg(short, long)]
+        verbose: bool,
     },
     /// Synchronize directories
     Sync {
@@ -30,6 +34,9 @@ enum Commands {
         source: String,
         /// Destination directory
         destination: String,
+        /// Verbose mode
+        #[arg(short, long)]
+        verbose: bool,
     },
 }
 
@@ -37,45 +44,71 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Transfer { source, destination } => {
+        Commands::Transfer { source, destination, verbose } => {
             let source_path = Path::new(&source);
             let dest_path = Path::new(&destination);
 
-            println!("XSync Transfer\n");
-            println!("Source: {}", source);
-            println!("Destination: {}", destination);
+            if verbose {
+                println!("XSync Transfer (verbose mode)");
+                println!("Source: {}", source);
+                println!("Destination: {}", destination);
+            }
 
             if source_path.exists() {
                 if source_path.is_file() {
                     match transfer::copy_file(source_path, dest_path) {
-                        Ok(_) => println!("\n✓ File transferred successfully"),
-                        Err(e) => eprintln!("\n✗ Error transferring file: {}", e),
+                        Ok(_) => {
+                            if verbose {
+                                println!("\n✓ File transferred successfully");
+                            }
+                        }
+                        Err(e) => {
+                            if verbose {
+                                eprintln!("\n✗ Error transferring file: {}", e);
+                            } else {
+                                eprintln!("\nError: {}", e);
+                            }
+                        }
                     }
                 } else if source_path.is_dir() {
                     match transfer::copy_directory(source_path, dest_path, &mut std::collections::HashSet::new()) {
-                        Ok(_) => println!("\n✓ Directory transferred successfully"),
-                        Err(e) => eprintln!("\n✗ Error transferring directory: {}", e),
+                        Ok(_) => {
+                            if verbose {
+                                println!("\n✓ Directory transferred successfully");
+                            }
+                        }
+                        Err(e) => {
+                            if verbose {
+                                eprintln!("\n✗ Error transferring directory: {}", e);
+                            }
+                        }
                     }
                 }
             } else {
                 eprintln!("\n✗ Source path does not exist: {}", source);
             }
         }
-        Commands::Sync { source, destination } => {
+        Commands::Sync { source, destination, verbose } => {
             let source_path = Path::new(&source);
             let dest_path = Path::new(&destination);
 
-            println!("XSync Sync\n");
-            println!("Source: {}", source);
-            println!("Destination: {}", destination);
+            if verbose {
+                println!("XSync Sync (verbose mode)");
+                println!("Source: {}", source);
+                println!("Destination: {}", destination);
+            }
 
             if source_path.exists() && dest_path.exists() {
-                println!("Mode: one-way (source -> dest)");
+                if verbose {
+                    println!("Mode: one-way (source -> dest)");
+                }
                 match transfer::sync_directories(source_path, dest_path) {
                     Ok(_) => {
-                        println!("\n✓ Synchronization complete");
-                        // Run reverse sync for bidirectional effect
-                        let _ = transfer::sync_directories(dest_path, source_path);
+                        if verbose {
+                            println!("\n✓ Synchronization complete");
+                            // Run reverse sync for bidirectional effect
+                            let _ = transfer::sync_directories(dest_path, source_path);
+                        }
                     }
                     Err(e) => eprintln!("\n✗ Error during synchronization: {}", e),
                 }
