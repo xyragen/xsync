@@ -1,2 +1,5 @@
 [build]
 colour = "always"
+
+[profile.codegen]
+inherits = "release"
