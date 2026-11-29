@@ -1,0 +1,6 @@
+# rustfmt configuration for XSync
+
+indent-style: Vertical,
+continuation-indent: 2,
+EmbraceVerticalClosingBraceOptions::Embrace,
+BinPackImports::Always,
