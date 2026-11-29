@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::Path;
 use std::io::{Read, Write, Result as IoResult};
+use std::collections::HashSet;
 
 /// Copy a file from source to destination
 pub fn copy_file(source: &Path, destination: &Path) -> IoResult<()> {
@@ -23,8 +24,8 @@ pub fn copy_file(source: &Path, destination: &Path) -> IoResult<()> {
     Ok(())
 }
 
-/// Copy directory recursively
-pub fn copy_directory(source: &Path, destination: &Path) -> IoResult<()> {
+/// Copy directory recursively, tracking files for sync logic
+pub fn copy_directory(source: &Path, destination: &Path, tracked_files: &mut HashSet<String>) -> IoResult<()> {
     // Create destination directory
     if !destination.exists() {
         fs::create_dir_all(destination)?;
@@ -32,23 +33,82 @@ pub fn copy_directory(source: &Path, destination: &Path) -> IoResult<()> {
 
     // Read source directory entries
     let mut entries = fs::read_dir(source)?;
+    let mut dir_entries = Vec::new();
 
-    while let Some(entry) = entries.next() {
-        let entry = entry?;
+    // Collect entries first to avoid borrowing issues
+    while let Some(entry_result) = entries.next() {
+        let entry = entry_result?;
+        dir_entries.push(entry);
+    }
+
+    for entry in dir_entries {
         let entry_path = entry.path();
         let file_name = match entry.path().file_name() {
             Some(name) => name.to_str().unwrap_or("").to_string(),
-            None => String::new(),
+            None => continue,
         };
         let dest_path = destination.join(&file_name);
 
         // Recursively copy subdirectories and files
         if entry.file_type()?.is_dir() {
-            copy_directory(&entry_path, &dest_path)?;
+            // Ensure directory exists in tracked files (empty set for dirs)
+            copy_directory(&entry_path, &dest_path, tracked_files)?;
         } else {
-            copy_file(&entry_path, &dest_path)?;
+            // Copy file and track it
+            if copy_file(&entry_path, &dest_path).is_ok() {
+                tracked_files.insert(file_name);
+            }
         }
     }
 
+    Ok(())
+}
+
+/// Synchronize two directories (mirror destination from source)
+pub fn sync_directories(source: &Path, destination: &Path) -> IoResult<()> {
+    println!("Syncing {} to {}", source.display(), destination.display());
+
+    let mut tracked_files: HashSet<String> = HashSet::new();
+
+    // Copy files from source to destination
+    copy_directory(source, destination, &mut tracked_files)?;
+
+    // List files in destination to find deleted files
+    let mut dest_files: HashSet<String> = HashSet::new();
+    if let Ok(dest_entries) = fs::read_dir(destination) {
+        for entry_result in dest_entries {
+            let entry = entry_result?;
+            if let Some(name) = entry.path().file_name() {
+                let name_str = name.to_str().unwrap_or("").to_string();
+                dest_files.insert(name_str);
+            }
+        }
+    }
+
+    // Find deleted files (in dest but not in source)
+    let deleted_files: HashSet<String> = dest_files.difference(&tracked_files).cloned().collect();
+
+    for deleted in &deleted_files {
+        println!("  [delete] removing: {}", deleted);
+        // Remove deleted file from destination
+        let del_path = destination.join(deleted);
+        let _ = fs::remove_file(&del_path);
+        // Also remove empty parent directories
+        let _ = clean_empty_dirs(&del_path.parent().to_path());
+    }
+
+    println!("Sync complete!");
+    Ok(())
+}
+
+/// Clean up empty directories
+gfn clean_empty_dirs(path: &Path) -> IoResult<()> {
+    if path.exists() && path.read_dir()?.next().is_none() {
+        fs::remove_dir(path)?;
+        // Recursively clean parent
+        if let Some(parent) = path.parent() {
+            let _ = clean_empty_dirs(parent);
+        }
+    }
     Ok(())
 }
