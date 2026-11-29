@@ -4,9 +4,13 @@ use std::fs;
 use std::path::Path;
 use std::io::{Read, Write, Result as IoResult};
 use std::collections::HashSet;
+use std::time::Instant;
 
-/// Copy a file from source to destination
-pub fn copy_file(source: &Path, destination: &Path) -> IoResult<()> {
+/// Progress callback type
+pub type ProgressCallback = Box<dyn Fn(f64) + Send + Sync>;
+
+/// Copy a file from source to destination with progress reporting
+pub fn copy_file(source: &Path, destination: &Path, progress: Option<ProgressCallback>) -> IoResult<()> {
     // Create parent directories if they don't exist
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent)?;
@@ -17,15 +21,38 @@ pub fn copy_file(source: &Path, destination: &Path) -> IoResult<()> {
     let mut content = Vec::new();
     source_file.read_to_end(&mut content)?;
 
+    let file_size = content.len() as f64;
+    let start = Instant::now();
+    let bytes_written = std::sync::atomic::AtomicUsize::new(0);
+
     // Write to destination
     let mut dest_file = fs::File::create(destination)?;
-    dest_file.write_all(&content)?;
+    let mut written: usize = 0;
+
+    // Write in chunks to report progress
+    const CHUNK_SIZE: usize = 64 * 1024; // 64KB chunks
+    let mut remaining = content.len();
+    while remaining > 0 {
+        let chunk_len = std::cmp::min(CHUNK_SIZE, remaining);
+        let chunk = &content[written..written + chunk_len];
+        dest_file.write_all(chunk)?;
+        written += chunk_len;
+        remaining -= chunk_len;
+
+        // Report progress
+        let progress_pct = written as f64 / file_size * 100.0;
+        if let Some(ref cb) = progress {
+            cb(progress_pct);
+        }
+    }
+
+    dest_file.flush()?;
 
     Ok(())
 }
 
 /// Copy directory recursively, tracking files for sync logic
-pub fn copy_directory(source: &Path, destination: &Path, tracked_files: &mut HashSet<String>) -> IoResult<()> {
+pub fn copy_directory(source: &Path, destination: &Path, progress: Option<ProgressCallback>, tracked_files: &mut HashSet<String>) -> IoResult<()> {
     // Create destination directory
     if !destination.exists() {
         fs::create_dir_all(destination)?;
@@ -41,6 +68,9 @@ pub fn copy_directory(source: &Path, destination: &Path, tracked_files: &mut Has
         dir_entries.push(entry);
     }
 
+    let mut total_files = dir_entries.iter().filter(|e| e.file_type().map(|ft| ft.is_file()).unwrap_or(false)).count();
+    let mut processed_files = 0;
+
     for entry in dir_entries {
         let entry_path = entry.path();
         let file_name = match entry.path().file_name() {
@@ -52,11 +82,16 @@ pub fn copy_directory(source: &Path, destination: &Path, tracked_files: &mut Has
         // Recursively copy subdirectories and files
         if entry.file_type()?.is_dir() {
             // Ensure directory exists in tracked files (empty set for dirs)
-            copy_directory(&entry_path, &dest_path, tracked_files)?;
+            copy_directory(&entry_path, &dest_path, progress, tracked_files)?;
         } else {
             // Copy file and track it
-            if copy_file(&entry_path, &dest_path).is_ok() {
+            if copy_file(&entry_path, &dest_path, progress).is_ok() {
                 tracked_files.insert(file_name);
+                processed_files += 1;
+                if let Some(ref cb) = progress {
+                    let pct = processed_files as f64 / total_files.max(1) as f64 * 100.0;
+                    cb(pct);
+                }
             }
         }
     }
@@ -71,7 +106,7 @@ pub fn sync_directories(source: &Path, destination: &Path) -> IoResult<()> {
     let mut tracked_files: HashSet<String> = HashSet::new();
 
     // Copy files from source to destination
-    copy_directory(source, destination, &mut tracked_files)?;
+    copy_directory(source, destination, None, &mut tracked_files)?;
 
     // List files in destination to find deleted files
     let mut dest_files: HashSet<String> = HashSet::new();
