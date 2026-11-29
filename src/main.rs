@@ -4,6 +4,9 @@
 /// with features like resumable transfers, bandwidth limiting, and encryption.
 
 use clap::{Parser, Subcommand};
+use std::path::Path;
+
+mod transfer;
 
 #[derive(Parser)]
 #[command(name = "xsync")]
@@ -35,17 +38,31 @@ fn main() {
 
     match cli.command {
         Commands::Transfer { source, destination } => {
-            println!("XSync Transfer");
+            let source_path = Path::new(&source);
+            let dest_path = Path::new(&destination);
+
+            println!("XSync Transfer\n");
             println!("Source: {}", source);
             println!("Destination: {}", destination);
-            println!("\nFeatures to implement:");
-            println!("  - Resumable transfers");
-            println!("  - Parallel file transfers");
-            println!("  - Bandwidth limiting");
-            println!("  - Transfer verification");
+
+            if source_path.exists() {
+                if source_path.is_file() {
+                    match transfer::copy_file(source_path, dest_path) {
+                        Ok(_) => println!("\n✓ File transferred successfully"),
+                        Err(e) => eprintln!("\n✗ Error transferring file: {}", e),
+                    }
+                } else if source_path.is_dir() {
+                    match transfer::copy_directory(source_path, dest_path) {
+                        Ok(_) => println!("\n✓ Directory transferred successfully"),
+                        Err(e) => eprintln!("\n✗ Error transferring directory: {}", e),
+                    }
+                }
+            } else {
+                eprintln!("\n✗ Source path does not exist: {}", source);
+            }
         }
         Commands::Sync { source, destination } => {
-            println!("XSync Sync");
+            println!("XSync Sync\n");
             println!("Source: {}", source);
             println!("Destination: {}", destination);
             println!("\nFeatures to implement:");
