@@ -1,0 +1,5 @@
+# Cargo default
+/target
+*.js
+*.rs.orig
+*.bak
