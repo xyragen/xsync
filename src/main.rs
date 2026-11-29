@@ -75,8 +75,7 @@ fn main() {
                     Ok(_) => {
                         println!("\n✓ Synchronization complete");
                         // Run reverse sync for bidirectional effect
-                                        let _ = transfer::sync_directories(dest_path, source_path);
-                        }
+                        let _ = transfer::sync_directories(dest_path, source_path);
                     }
                     Err(e) => eprintln!("\n✗ Error during synchronization: {}", e),
                 }
