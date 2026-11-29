@@ -5,12 +5,11 @@
 
 use clap::{Parser, Subcommand};
 use std::path::Path;
-use std::io::{Read, Write, Result as IoResult};
 
 mod transfer;
 
 #[derive(Parser)]
-#[command(name = "xsync", verbose = true)]
+#[command(name = "xsync")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
