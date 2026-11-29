@@ -36,8 +36,11 @@ pub fn copy_directory(source: &Path, destination: &Path) -> IoResult<()> {
     while let Some(entry) = entries.next() {
         let entry = entry?;
         let entry_path = entry.path();
-        let file_name = entry.path().file_name().unwrap().to_str().unwrap_or("");
-        let dest_path = destination.join(file_name);
+        let file_name = match entry.path().file_name() {
+            Some(name) => name.to_str().unwrap_or("").to_string(),
+            None => String::new(),
+        };
+        let dest_path = destination.join(&file_name);
 
         // Recursively copy subdirectories and files
         if entry.file_type()?.is_dir() {
