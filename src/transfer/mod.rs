@@ -94,7 +94,7 @@ pub fn sync_directories(source: &Path, destination: &Path) -> IoResult<()> {
         let del_path = destination.join(deleted);
         let _ = fs::remove_file(&del_path);
         // Also remove empty parent directories
-        let _ = clean_empty_dirs(&del_path.parent().to_path());
+        let _ = clean_empty_dirs(del_path.parent());
     }
 
     println!("Sync complete!");
