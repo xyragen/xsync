@@ -1,0 +1,6 @@
+# Clippy configuration for XSync
+
+[tool.clippy]
+warn-off = [
+    # Allow some warnings for now
+]
