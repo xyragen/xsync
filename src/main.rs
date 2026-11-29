@@ -15,19 +15,19 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Start a file transfer
-    Transfer {}
-        /// Transfer a file from source to destination
+    Transfer {
+        /// Source file or directory
         source: String,
+        /// Destination file or directory
         destination: String,
-
+    },
     /// Synchronize directories
-    Sync {}
-        /// One-way synchronization
+    Sync {
+        /// Source directory
         source: String,
+        /// Destination directory
         destination: String,
-
-    /// Show help
-    Help,
+    },
 }
 
 fn main() {
@@ -53,14 +53,6 @@ fn main() {
             println!("  - Bidirectional synchronization");
             println!("  - Conflict detection");
             println!("  - Deleted-file propagation");
-        }
-        Commands::Help => {
-            println!("XSync - Cross-platform file synchronization tool");
-            println!("\nUsage: xsync [SUBCOMMAND]");
-            println!("\nSUBCOMMANDS:");
-            println!("  transfer  Start a file transfer");
-            println!("  sync      Synchronize directories");
-            println!("  help      Print this message");
         }
     }
 }
