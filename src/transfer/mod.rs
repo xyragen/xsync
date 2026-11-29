@@ -102,7 +102,7 @@ pub fn sync_directories(source: &Path, destination: &Path) -> IoResult<()> {
 }
 
 /// Clean up empty directories
-gfn clean_empty_dirs(path: &Path) -> IoResult<()> {
+fn clean_empty_dirs(path: &Path) -> IoResult<()> {
     if path.exists() && path.read_dir()?.next().is_none() {
         fs::remove_dir(path)?;
         // Recursively clean parent
