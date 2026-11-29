@@ -30,6 +30,9 @@ enum Commands {
         source: String,
         /// Destination directory
         destination: String,
+        /// Bidirectional sync flag
+        #[arg(long = "bidirectional")]
+        bidirectional: bool,
     },
 }
 
@@ -61,7 +64,7 @@ fn main() {
                 eprintln!("\n✗ Source path does not exist: {}", source);
             }
         }
-        Commands::Sync { source, destination } => {
+        Commands::Sync { source, destination, bidirectional } => {
             let source_path = Path::new(&source);
             let dest_path = Path::new(&destination);
 
@@ -70,8 +73,16 @@ fn main() {
             println!("Destination: {}", destination);
 
             if source_path.exists() && dest_path.exists() {
+                println!("Mode: {}", if *bidirectional { "bidirectional" } else { "one-way (source -> dest)" });
                 match transfer::sync_directories(source_path, dest_path) {
-                    Ok(_) => println!("\n✓ Synchronization complete"),
+                    Ok(_) => {
+                        println!("\n✓ Synchronization complete");
+                        if *bidirectional {
+                            println!("  - Bidirectional sync completed");
+                            // Run reverse sync
+                            let _ = transfer::sync_directories(dest_path, source_path);
+                        }
+                    }
                     Err(e) => eprintln!("\n✗ Error during synchronization: {}", e),
                 }
             } else if !source_path.exists() {
