@@ -40,7 +40,7 @@ pub fn copy_directory(source: &Path, destination: &Path) -> IoResult<()> {
         let dest_path = destination.join(file_name);
 
         // Recursively copy subdirectories and files
-        if entry.file_type()?.is_directory() {
+        if entry.file_type()?.is_dir() {
             copy_directory(&entry_path, &dest_path)?;
         } else {
             copy_file(&entry_path, &dest_path)?;
