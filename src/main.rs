@@ -3,12 +3,64 @@
 /// Supports local-to-local, local-to-remote, and remote-to-remote transfers
 /// with features like resumable transfers, bandwidth limiting, and encryption.
 
-fn main() {
-    println!("XSync - Cross-platform file synchronization");
-    println!("Version 0.1.0\n");
+use clap::{Parser, Subcommand};
 
-    // TODO: Implement CLI argument parsing
-    // TODO: Implement transfer engine
-    // TODO: Implement synchronization protocols
-    // TODO: Implement networking and security features
+#[derive(Parser)]
+#[command(name = "xsync")]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Start a file transfer
+    Transfer {}
+        /// Transfer a file from source to destination
+        source: String,
+        destination: String,
+
+    /// Synchronize directories
+    Sync {}
+        /// One-way synchronization
+        source: String,
+        destination: String,
+
+    /// Show help
+    Help,
+}
+
+fn main() {
+    let cli = Cli::parse();
+
+    match cli.command {
+        Commands::Transfer { source, destination } => {
+            println!("XSync Transfer");
+            println!("Source: {}", source);
+            println!("Destination: {}", destination);
+            println!("\nFeatures to implement:");
+            println!("  - Resumable transfers");
+            println!("  - Parallel file transfers");
+            println!("  - Bandwidth limiting");
+            println!("  - Transfer verification");
+        }
+        Commands::Sync { source, destination } => {
+            println!("XSync Sync");
+            println!("Source: {}", source);
+            println!("Destination: {}", destination);
+            println!("\nFeatures to implement:");
+            println!("  - One-way synchronization");
+            println!("  - Bidirectional synchronization");
+            println!("  - Conflict detection");
+            println!("  - Deleted-file propagation");
+        }
+        Commands::Help => {
+            println!("XSync - Cross-platform file synchronization tool");
+            println!("\nUsage: xsync [SUBCOMMAND]");
+            println!("\nSUBCOMMANDS:");
+            println!("  transfer  Start a file transfer");
+            println!("  sync      Synchronize directories");
+            println!("  help      Print this message");
+        }
+    }
 }
