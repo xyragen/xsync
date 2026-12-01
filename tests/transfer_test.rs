@@ -1,6 +1,6 @@
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write;
-use xsync::transfer::{copy_directory, sync_directories, copy_file_with_progress};
+use xsync::transfer::{copy_directory, sync_directories, copy_file_with_progress, copy_file_with_resume};
 
 fn make_temp_dir() -> Result<tempfile::TempDir, std::io::Error> {
     tempfile::TempDir::new()
@@ -17,6 +17,40 @@ fn test_copy_file_with_progress() -> Result<(), Box<dyn std::error::Error>> {
     copy_file_with_progress(&src_file, &dest_file)?;
     let content = fs::read_to_string(&dest_file)?;
     assert_eq!(content, "hello world");
+    Ok(())
+}
+
+#[test]
+fn test_copy_file_with_resume() -> Result<(), Box<dyn std::error::Error>> {
+    // Set up temp dir
+    let tmp = make_temp_dir()?;
+    let src_file = tmp.path().join("src.txt");
+    let dest_file = tmp.path().join("dest.txt");
+    let progress_file = tmp.path().join("progress.txt");
+
+    // Create 1KB of data
+    let content: Vec<u8> = vec![b'a'; 1024];
+    std::fs::write(&src_file, &content)?;
+
+    // Write first half to destination to simulate partial copy
+    {
+        let mut dest_f = OpenOptions::new().write(true).create(true).open(&dest_file)?;
+        dest_f.write_all(&content[..512])?;
+    }
+
+    // Write progress offset (512)
+    std::fs::write(&progress_file, "512")?;
+
+    // Resume copying
+    copy_file_with_resume(&src_file, &dest_file, &progress_file)?;
+
+    // Validate final content matches source
+    let dest_content = std::fs::read(&dest_file)?;
+    assert_eq!(dest_content, content);
+
+    // Validate progress file now records full length
+    let progress = std::fs::read_to_string(&progress_file)?;
+    assert_eq!(progress.trim(), "1024");
     Ok(())
 }
 
