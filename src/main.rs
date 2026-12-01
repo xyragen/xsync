@@ -6,7 +6,7 @@
 use clap::{Parser, Subcommand};
 use std::path::Path;
 
-mod transfer;
+use xsync::transfer;
 
 #[derive(Parser)]
 #[command(name = "xsync")]

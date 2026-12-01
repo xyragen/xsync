@@ -2,7 +2,11 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::io::{Write, BufReader, BufWriter, Read};
+use std::fs::File;
+use crate::progress::ReadProgress;
 
+/// Copy a single file from `src` to `dst`.
 pub fn copy_file(src: &Path, dst: &Path) -> Result<(), Error> {
     let dst_path = if dst.is_dir() {
         dst.join(src.file_name().ok_or_else(|| {
@@ -18,6 +22,37 @@ pub fn copy_file(src: &Path, dst: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+/// Copy a file from `src` to `dst` while reporting the number of
+/// bytes copied via the `ReadProgress` structure.
+pub fn copy_file_with_progress(src: &Path, dst: &Path) -> Result<(), Error> {
+    let dst_path = if dst.is_dir() {
+        dst.join(src.file_name().ok_or_else(|| {
+            Error::new(ErrorKind::Other, "Source path does not contain a file name")
+        })?)
+    } else {
+        dst.to_path_buf()
+    };
+    if let Some(parent) = dst_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let src_file = File::open(src)?;
+    let mut reader = BufReader::new(src_file);
+    let mut writer = BufWriter::new(File::create(&dst_path)?);
+    let mut progress = ReadProgress::new(&mut reader);
+    let buffer_size = 8192;
+    let mut buffer = vec![0u8; buffer_size];
+    loop {
+        let n = progress.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        writer.write_all(&buffer[..n])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+/// Recursively copy a directory from `src` to `dst`.
 pub fn copy_directory(
     src: &Path,
     dst: &Path,
@@ -58,20 +93,15 @@ pub fn copy_directory(
     Ok(())
 }
 
+/// One‑way synchronization: copy all files from `source` to `dest`.
+/// This performs a deep copy of the source directory tree.
 pub fn sync_directories(source: &Path, dest: &Path) -> Result<(), String> {
     if !source.is_dir() {
-        return Err(format!(
-            "Source path '{}' is not a directory or does not exist",
-            source.display(),
-        ));
+        return Err(format!("Source path '{}' is not a directory or does not exist", source.display()));
     }
     if !dest.exists() {
         if let Err(e) = fs::create_dir_all(dest) {
-            return Err(format!(
-                "Failed to create destination '{}': {}",
-                dest.display(),
-                e,
-            ));
+            return Err(format!("Failed to create destination '{}': {}", dest.display(), e));
         }
     }
     let mut visited = HashSet::new();
